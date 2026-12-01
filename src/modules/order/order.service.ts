@@ -22,37 +22,40 @@ export async function createOrder(input: CreateOrderInput) {
 		throw new Error("ITEMS_REQUIRED");
 	}
 
-	// 트랜잭션: 재고 확인 + 차감 + 주문 생성 원자적 처리
+	// Lock products in a consistent order so two multi-item orders can't deadlock
+	const items = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId));
+
 	return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-		// 상품 존재 + quantity + 재고 검증
-		const itemsWithPrice = await Promise.all(
-			input.items.map(async (it) => {
-				const product = await tx.product.findUnique({ where: { id: it.productId } });
-				if (!product) {
-					throw new Error("PRODUCT_NOT_FOUND");
-				}
-				if (!Number.isInteger(it.quantity) || it.quantity <= 0) {
-					throw new Error("INVALID_QUANTITY");
-				}
-				if (product.stock < it.quantity) {
-					throw new Error("INSUFFICIENT_STOCK");
-				}
+		const itemsWithPrice: { productId: string; quantity: number; priceAtPurchase: number }[] = [];
 
-				// 재고 차감
-				await tx.product.update({
-					where: { id: it.productId },
-					data: { stock: { decrement: it.quantity } },
-				});
+		for (const it of items) {
+			if (!Number.isInteger(it.quantity) || it.quantity <= 0) {
+				throw new Error("INVALID_QUANTITY");
+			}
 
-				return {
-					productId: product.id,
-					quantity: it.quantity,
-					priceAtPurchase: product.price,
-				};
-			}),
-		);
+			// Check and decrement in ONE statement: Postgres re-checks stock under the row lock,
+			// so concurrent orders can't both pass the check
+			// eslint-disable-next-line no-await-in-loop
+			const res = await tx.product.updateMany({
+				where: { id: it.productId, stock: { gte: it.quantity } },
+				data: { stock: { decrement: it.quantity } },
+			});
 
-		// Order + OrderItem 한 번에 생성 (nested write)
+			if (res.count === 0) {
+				// eslint-disable-next-line no-await-in-loop
+				const exists = await tx.product.findUnique({ where: { id: it.productId } });
+				throw new Error(exists ? "INSUFFICIENT_STOCK" : "PRODUCT_NOT_FOUND");
+			}
+
+			// eslint-disable-next-line no-await-in-loop
+			const product = await tx.product.findUniqueOrThrow({ where: { id: it.productId } });
+			itemsWithPrice.push({
+				productId: product.id,
+				quantity: it.quantity,
+				priceAtPurchase: product.price,
+			});
+		}
+
 		return tx.order.create({
 			data: {
 				userId: input.userId,
@@ -80,37 +83,40 @@ export async function updateOrderStatus(orderId: string, userId: string, newStat
 		throw new Error("FORBIDDEN");
 	}
 
-	// 상태 전이 유효성 검증
-	const allowed = VALID_TRANSITIONS[order.status];
-	if (!allowed.includes(newStatus)) {
-		throw new Error("INVALID_STATUS_TRANSITION");
-	}
+	// Every status that is allowed to move to newStatus (e.g., CANCELLED ← PLACED, CONFIRMED)
+	const allowedFrom = (Object.keys(VALID_TRANSITIONS) as OrderStatus[]).filter((s) =>
+		VALID_TRANSITIONS[s].includes(newStatus),
+	);
 
-	// 취소 시 재고 복구 (transaction)
-	if (newStatus === OrderStatus.CANCELLED) {
-		return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-			const items = await tx.orderItem.findMany({ where: { orderId } });
-			await Promise.all(
-				items.map((item) =>
-					tx.product.update({
-						where: { id: item.productId },
-						data: { stock: { increment: item.quantity } },
-					}),
-				),
-			);
-
-			return tx.order.update({
-				where: { id: orderId },
-				data: { status: newStatus, cancelledAt: new Date() },
-				include: { items: true },
-			});
+	return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+		// Conditional update: only ONE concurrent request can win the transition.
+		// The others re-check the WHERE after the winner commits and match 0 rows.
+		const res = await tx.order.updateMany({
+			where: { id: orderId, status: { in: allowedFrom } },
+			data: {
+				status: newStatus,
+				cancelledAt: newStatus === OrderStatus.CANCELLED ? new Date() : undefined,
+			},
 		});
-	}
+		if (res.count === 0) {
+			throw new Error("INVALID_STATUS_TRANSITION");
+		}
 
-	return prisma.order.update({
-		where: { id: orderId },
-		data: { status: newStatus },
-		include: { items: true },
+		if (newStatus === OrderStatus.CANCELLED) {
+			const orderItems = await tx.orderItem.findMany({
+				where: { orderId },
+				orderBy: { productId: "asc" }, // same lock order as createOrder
+			});
+			for (const item of orderItems) {
+				// eslint-disable-next-line no-await-in-loop
+				await tx.product.update({
+					where: { id: item.productId },
+					data: { stock: { increment: item.quantity } },
+				});
+			}
+		}
+
+		return tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
 	});
 }
 

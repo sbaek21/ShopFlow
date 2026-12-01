@@ -1,4 +1,6 @@
-import { prisma } from "../src/config/prisma";
+import { afterAll, beforeEach, expect, jest, test } from "@jest/globals";
+
+import { pool, prisma } from "../src/config/prisma";
 import { cancelOrder, createOrder } from "../src/modules/order/order.service";
 
 const PRODUCT_ID = "race-test-product";
@@ -18,6 +20,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
 	await prisma.$disconnect();
+	await pool.end();
 });
 
 // Bug 1: two buyers can both buy the last item
@@ -29,9 +32,7 @@ test("10 concurrent orders for the last item: exactly one succeeds", async () =>
 	);
 
 	const results = await Promise.allSettled(
-		users.map((u) =>
-			createOrder({ userId: u.id, items: [{ productId: PRODUCT_ID, quantity: 1 }] }),
-		),
+		users.map((u) => createOrder({ userId: u.id, items: [{ productId: PRODUCT_ID, quantity: 1 }] })),
 	);
 
 	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
@@ -49,9 +50,7 @@ test("5 concurrent cancels of the same order: stock is restored exactly once", a
 		items: [{ productId: PRODUCT_ID, quantity: 1 }],
 	}); // stock is now 0
 
-	const results = await Promise.allSettled(
-		Array.from({ length: 5 }, () => cancelOrder(order.id, user.id)),
-	);
+	const results = await Promise.allSettled(Array.from({ length: 5 }, () => cancelOrder(order.id, user.id)));
 
 	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
 	const product = await prisma.product.findUniqueOrThrow({ where: { id: PRODUCT_ID } });
