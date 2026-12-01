@@ -9,7 +9,7 @@
 		"postinstall": "prisma generate",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
-		"test": "jest --passWithNoTests",
+		"test": "jest",
 		"seed": "tsx prisma/seed.ts"
 	},
 	"repository": {
