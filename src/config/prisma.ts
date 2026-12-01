@@ -6,6 +6,6 @@ import pkg from "pg";
 
 const { Pool } = pkg;
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool as any);
 export const prisma = new PrismaClient({ adapter });
