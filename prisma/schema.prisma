@@ -17,13 +17,19 @@ model User {
 }
 
 model Product {
-  id        String   @id
-  name      String
-  price     Int
-  stock     Int      @default(0)
-  createdAt DateTime @default(now())
+  id          String   @id
+  name        String
+  brand       String   @default("")
+  category    String   @default("Uncategorized")
+  description String   @default("")
+  tags        String[] @default([])
+  price       Int
+  stock       Int      @default(0)
+  createdAt   DateTime @default(now())
 
   orderItems OrderItem[]
+
+  @@index([category])
 }
 
 model Order {
