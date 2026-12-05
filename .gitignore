@@ -2,5 +2,7 @@ node_modules/
 .env
 client/.env
 /src/generated/prisma
-# dist/
+dist/
+.DS_Store
 HANDOFF.md
+.cache/

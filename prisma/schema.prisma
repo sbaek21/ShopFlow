@@ -10,6 +10,7 @@ model User {
   id           String   @id @default(uuid())
   email        String   @unique
   passwordHash String
+  role         Role     @default(CUSTOMER)
   createdAt    DateTime @default(now())
 
   orders       Order[]
@@ -32,9 +33,14 @@ model Order {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt @default(now())
   cancelledAt DateTime?
+  // Client-supplied key so a retried "Place Order" never creates a duplicate order
+  idempotencyKey String?
 
   user        User        @relation(fields: [userId], references: [id])
   items       OrderItem[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([status, createdAt])
 }
 
 model OrderItem {
@@ -57,4 +63,8 @@ enum OrderStatus {
   SHIPPED
   DELIVERED
   CANCELLED
+}
+enum Role {
+  CUSTOMER
+  ADMIN
 }
