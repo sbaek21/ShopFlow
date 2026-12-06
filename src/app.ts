@@ -5,6 +5,7 @@ import { errorHandler } from "./lib/errors";
 import authRouter from "./modules/auth/auth.routes";
 import orderRouter from "./modules/order/order.routes";
 import productRouter from "./modules/product/product.routes";
+import searchRouter from "./modules/search/search.routes";
 import healthRouter from "./routes/health.routes";
 
 const app = express();
@@ -24,6 +25,7 @@ app.use("/health", healthRouter);
 app.use("/auth", authRouter);
 app.use("/orders", orderRouter);
 app.use("/products", productRouter);
+app.use("/search", searchRouter);
 
 app.use((_req, res) => {
 	res.status(404).json({ error: "NOT_FOUND" });

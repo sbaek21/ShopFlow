@@ -28,8 +28,23 @@ model Product {
   createdAt   DateTime @default(now())
 
   orderItems OrderItem[]
+  embeddings ProductEmbedding[]
 
   @@index([category])
+}
+
+// Sentence-embedding vectors for semantic search, one row per (product, model).
+// textHash detects products whose text changed since they were embedded.
+model ProductEmbedding {
+  productId String
+  model     String
+  textHash  String
+  vector    Float[]
+  updatedAt DateTime @default(now()) @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, model])
 }
 
 model Order {
