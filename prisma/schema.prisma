@@ -89,3 +89,43 @@ enum Role {
   CUSTOMER
   ADMIN
 }
+
+// Append-only behavioral events (search, product_view, search_click, add_to_cart,
+// order_placed, order_cancelled). No foreign keys: history survives catalog changes.
+model Event {
+  id        BigInt   @id @default(autoincrement())
+  type      String
+  sessionId String
+  userId    String?
+  productId String?
+  query     String?
+  props     Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([productId, type])
+  @@index([sessionId])
+}
+
+// Daily rollups built from Event + Order by the analytics job (idempotent per day)
+model DailyProductStat {
+  date      DateTime @db.Date
+  productId String
+  views     Int      @default(0)
+  carts     Int      @default(0)
+  orders    Int      @default(0)
+  units     Int      @default(0)
+  revenue   Int      @default(0)
+
+  @@id([date, productId])
+}
+
+model DailySearchStat {
+  date        DateTime @db.Date
+  query       String
+  searches    Int      @default(0)
+  clicks      Int      @default(0)
+  zeroResults Int      @default(0)
+
+  @@id([date, query])
+}

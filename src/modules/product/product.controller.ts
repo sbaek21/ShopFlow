@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 
 import { errors } from "../../lib/errors";
+import { recommendationsFor } from "../recommendations/recommendations.service";
 
 import { findProduct, listCategories, listProducts } from "./product.service";
 
@@ -34,4 +35,12 @@ export async function getById(req: Request, res: Response): Promise<void> {
 		throw errors.notFound("PRODUCT_NOT_FOUND", "product not found");
 	}
 	res.json(product);
+}
+
+export async function recommendations(req: Request, res: Response): Promise<void> {
+	const product = await findProduct(req.params.id as string);
+	if (!product) {
+		throw errors.notFound("PRODUCT_NOT_FOUND", "product not found");
+	}
+	res.json(await recommendationsFor(product));
 }

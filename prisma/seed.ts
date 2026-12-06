@@ -10,7 +10,11 @@ import bcrypt from "bcrypt";
 import { randomUUID } from "crypto";
 import pkg from "pg";
 
+import { rollupRange } from "../src/modules/analytics/rollup";
+import { pool } from "../src/config/db";
+
 import { generateCatalog } from "./catalog";
+import { generateTraffic } from "./synthetic";
 
 const { Pool } = pkg;
 
@@ -100,13 +104,65 @@ export async function seedDemoAccounts(pool: InstanceType<typeof Pool>): Promise
 	await createOrder(pool, demoId, "CANCELLED", [{ productId: "p7", quantity: 1, price: 49 }]);
 }
 
+/** Inserts rows in chunks with one multi-row INSERT per chunk. */
+async function insertRows(
+	pool: InstanceType<typeof Pool>,
+	sql: (placeholders: string) => string,
+	rows: unknown[][],
+	chunk = 500,
+): Promise<void> {
+	for (let i = 0; i < rows.length; i += chunk) {
+		const part = rows.slice(i, i + chunk);
+		const width = part[0].length;
+		const placeholders = part
+			.map((_, r) => `(${Array.from({ length: width }, (__, c) => `$${r * width + c + 1}`).join(", ")})`)
+			.join(", ");
+		// eslint-disable-next-line no-await-in-loop
+		await pool.query(sql(placeholders), part.flat());
+	}
+}
+
+/** Simulated shoppers, orders and events (skipped if already seeded). */
+export async function seedSyntheticTraffic(pool: InstanceType<typeof Pool>): Promise<string> {
+	const existing = await pool.query(`SELECT 1 FROM "User" WHERE email LIKE 'shopper-%' LIMIT 1`);
+	if (existing.rowCount) {
+		return "synthetic traffic: already seeded (skipped)";
+	}
+
+	const { users, orders, events } = generateTraffic(generateCatalog());
+	const hash = await bcrypt.hash(randomUUID(), 10); // synthetic accounts can't log in
+
+	await insertRows(pool, (v) => `INSERT INTO "User" (id, email, "passwordHash", role) VALUES ${v}`, users.map((u) => [u.id, u.email, hash, "CUSTOMER"]));
+	await insertRows(
+		pool,
+		(v) => `INSERT INTO "Order" (id, "userId", status, "createdAt", "updatedAt", "cancelledAt") VALUES ${v}`,
+		orders.map((o) => [o.id, o.userId, o.status, o.createdAt, o.createdAt, o.status === "CANCELLED" ? o.createdAt : null]),
+	);
+	await insertRows(
+		pool,
+		(v) => `INSERT INTO "OrderItem" (id, "orderId", "productId", quantity, "priceAtPurchase") VALUES ${v}`,
+		orders.flatMap((o) => o.items.map((it) => [randomUUID(), o.id, it.productId, it.quantity, it.price])),
+	);
+	await insertRows(
+		pool,
+		(v) => `INSERT INTO "Event" (type, "sessionId", "userId", "productId", query, props, "createdAt") VALUES ${v}`,
+		events.map((e) => [e.type, e.sessionId, e.userId, e.productId, e.query, JSON.stringify(e.props), e.createdAt]),
+	);
+
+	return `synthetic traffic: ${users.length} shoppers, ${orders.length} orders, ${events.length} events`;
+}
+
 async function main(): Promise<void> {
-	const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 	try {
 		const n = await seedCatalog(pool);
 		console.log(`catalog: ${n} products`);
 		await seedDemoAccounts(pool);
 		console.log("demo accounts: demo@shopflow.dev / demo1234, admin@shopflow.dev / admin1234");
+		if (!process.argv.includes("--no-synthetic")) {
+			console.log(await seedSyntheticTraffic(pool));
+			const days = await rollupRange(new Date(Date.now() - 31 * 86_400_000), new Date());
+			console.log(`analytics rollups: ${days} days`);
+		}
 	} finally {
 		await pool.end();
 	}

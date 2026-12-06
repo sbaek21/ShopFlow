@@ -3,12 +3,15 @@ import { OrderStatus, Prisma } from "@prisma/client";
 
 import { prisma } from "../../config/prisma";
 import { errors } from "../../lib/errors";
+import { track } from "../events/events.service";
 
 export type CreateOrderInput = {
 	userId: string;
 	items: { productId: string; quantity: number }[];
 	/** Client-generated key; retries with the same key return the original order instead of a duplicate. */
 	idempotencyKey?: string;
+	/** Analytics session that placed the order. */
+	sessionId?: string;
 };
 
 // Allowed status transitions (the order state machine)
@@ -54,7 +57,7 @@ export async function createOrder(input: CreateOrderInput) {
 		.sort((a, b) => a.productId.localeCompare(b.productId));
 
 	try {
-		return await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+		const order = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
 			const itemsWithPrice: { productId: string; quantity: number; priceAtPurchase: number }[] = [];
 
 			for (const it of items) {
@@ -88,6 +91,24 @@ export async function createOrder(input: CreateOrderInput) {
 				include: orderInclude,
 			});
 		});
+
+		// Only a newly created order is tracked; idempotent replays return above or in the catch
+		track({
+			type: "order_placed",
+			sessionId: input.sessionId ?? "unknown",
+			userId: input.userId,
+			props: {
+				orderId: order.id,
+				items: order.items.length,
+				total: order.items.reduce(
+					(sum: number, i: { priceAtPurchase: number; quantity: number }) =>
+						sum + i.priceAtPurchase * i.quantity,
+					0,
+				),
+			},
+		});
+
+		return order;
 	} catch (err) {
 		// Two concurrent retries with the same key: the loser's transaction (including its
 		// stock decrement) rolls back on the unique index, and it returns the winner's order.

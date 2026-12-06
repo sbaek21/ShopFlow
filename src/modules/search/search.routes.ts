@@ -1,7 +1,9 @@
 import { type Request, type Response, Router } from "express";
 import { z } from "zod";
 
+import { sessionIdOf } from "../../lib/session";
 import { optionalAuth, requireAdmin, requireAuth } from "../../middlewares/auth.middleware";
+import { track } from "../events/events.service";
 
 import { initSearch, searchProducts, searchStatus } from "./search.service";
 
@@ -23,6 +25,20 @@ router.get("/", optionalAuth, async (req: Request, res: Response) => {
 	const input = searchQuerySchema.parse(req.query);
 	const result = await searchProducts(input);
 	res.json(result);
+
+	track({
+		type: "search",
+		sessionId: sessionIdOf(req),
+		userId: req.user?.sub,
+		query: input.q,
+		props: {
+			resultCount: result.results.length,
+			modeRequested: result.modeRequested,
+			modeUsed: result.modeUsed,
+			latencyMs: result.latencyMs,
+			category: input.category ?? null,
+		},
+	});
 });
 
 router.get("/status", (_req: Request, res: Response) => {

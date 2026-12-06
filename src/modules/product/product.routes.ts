@@ -1,6 +1,6 @@
 import { Router } from "express";
 
-import { categories, getById, list } from "./product.controller";
+import { categories, getById, list, recommendations } from "./product.controller";
 
 const router = Router();
 
@@ -8,5 +8,6 @@ const router = Router();
 router.get("/", list);
 router.get("/categories", categories);
 router.get("/:id", getById);
+router.get("/:id/recommendations", recommendations);
 
 export default router;

@@ -2,6 +2,8 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 
 import { errors } from "../../lib/errors";
+import { sessionIdOf } from "../../lib/session";
+import { track } from "../events/events.service";
 
 import { adminUpdateStatus, cancelOrder, createOrder, listAllOrders, listMyOrders } from "./order.service";
 
@@ -41,7 +43,7 @@ export async function create(req: Request, res: Response): Promise<void> {
 	const { items } = createOrderSchema.parse(req.body ?? {});
 	const idempotencyKey = idempotencyKeySchema.parse(req.header("Idempotency-Key") ?? undefined);
 
-	const order = await createOrder({ userId: userId(req), items, idempotencyKey });
+	const order = await createOrder({ userId: userId(req), items, idempotencyKey, sessionId: sessionIdOf(req) });
 	res.status(201).json(order);
 }
 
@@ -50,7 +52,9 @@ export async function me(req: Request, res: Response): Promise<void> {
 }
 
 export async function cancel(req: Request, res: Response): Promise<void> {
-	res.json(await cancelOrder(req.params.id as string, userId(req)));
+	const order = await cancelOrder(req.params.id as string, userId(req));
+	res.json(order);
+	track({ type: "order_cancelled", sessionId: sessionIdOf(req), userId: order.userId, props: { orderId: order.id } });
 }
 
 // Admin: CONFIRMED → SHIPPED → DELIVERED (requireAdmin runs before this)

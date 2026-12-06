@@ -13,7 +13,8 @@
 		"seed": "tsx prisma/seed.ts",
 		"typecheck": "tsc --noEmit",
 		"migrate": "prisma migrate deploy",
-		"eval:search": "tsx eval/eval-search.ts"
+		"eval:search": "tsx eval/eval-search.ts",
+		"eval:recs": "tsx eval/eval-recs.ts"
 	},
 	"repository": {
 		"type": "git",
