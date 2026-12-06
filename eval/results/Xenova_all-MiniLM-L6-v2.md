@@ -6,28 +6,28 @@
 
 | Slice | n | keyword nDCG | keyword MRR | keyword P | semantic nDCG | semantic MRR | semantic P | hybrid nDCG | hybrid MRR | hybrid P |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **all** | 74 | 0.800 | 0.830 | 0.793 | 0.817 | 0.869 | 0.801 | 0.826 | 0.858 | 0.818 |
+| **all** | 74 | 0.800 | 0.830 | 0.793 | 0.816 | 0.863 | 0.800 | 0.824 | 0.851 | 0.816 |
 | **exact** | 20 | 0.981 | 1.000 | 0.985 | 0.948 | 1.000 | 0.930 | 0.983 | 1.000 | 0.980 |
 | **attribute** | 15 | 0.951 | 1.000 | 0.959 | 0.957 | 1.000 | 0.972 | 0.962 | 1.000 | 0.983 |
-| **paraphrase** | 25 | 0.773 | 0.818 | 0.745 | 0.861 | 0.933 | 0.832 | 0.839 | 0.899 | 0.807 |
+| **paraphrase** | 25 | 0.772 | 0.818 | 0.745 | 0.857 | 0.913 | 0.827 | 0.833 | 0.879 | 0.802 |
 | **typo** | 6 | 1.000 | 1.000 | 1.000 | 0.931 | 1.000 | 0.889 | 0.999 | 1.000 | 1.000 |
 | **korean** | 8 | 0.000 | 0.000 | 0.000 | 0.006 | 0.000 | 0.000 | 0.006 | 0.000 | 0.000 |
 
 ## Retrieval latency (ranking only, excludes query embedding)
 
-- keyword: p50 0.08 ms, p95 3.17 ms
-- semantic: p50 0.41 ms, p95 0.89 ms
-- hybrid: p50 0.52 ms, p95 2.46 ms
+- keyword: p50 0.39 ms, p95 19.17 ms
+- semantic: p50 0.85 ms, p95 6.79 ms
+- hybrid: p50 1.51 ms, p95 8.86 ms
 
 ## Hardest queries for hybrid (nDCG < 0.5)
 
 - `something to keep my coffee hot all day` (paraphrase): nDCG 0.333; top-3: Kettlo Programmable Coffee Maker K142; Kettlo Barista Coffee Maker K434; Mixmaster Programmable Coffee Maker M475
 - `record a podcast at home` (paraphrase): nDCG 0.140; top-3: Northbit 4K Webcam N633; Keyflow 4K Web Camera K452; Northbit Autofocus Web Camera N466
-- `turn the lights off from my phone` (paraphrase): nDCG 0.353; top-3: Brightly Charging LED Desk Lamp B970; Brightly Charging LED Desk Lamp B870; Glimmer Outdoor Smart Plug G794
-- `무선 마우스` (korean): nDCG 0.000; top-3: Sonora Waterproof Bluetooth Speaker S176; Sonora Waterproof Bluetooth Speaker S778; Sonora Wireless Studio Headphones S169
+- `turn the lights off from my phone` (paraphrase): nDCG 0.357; top-3: Brightly Charging LED Desk Lamp B970; Brightly Charging LED Desk Lamp B870; Glimmer Outdoor Smart Plug G794
+- `무선 마우스` (korean): nDCG 0.000; top-3: Sonora Waterproof Bluetooth Speaker S778; Sonora Waterproof Bluetooth Speaker S176; Sonora Wireless Studio Headphones S169
 - `기계식 키보드` (korean): nDCG 0.000; top-3: Kettlo Programmable Coffee Maker K142; Kettlo Single-Serve Coffee Maker K357; Voltgo USB-C Universal Adapter V259
 - `노이즈 캔슬링 헤드폰` (korean): nDCG 0.000; top-3: Deskwise Gas Spring Monitor Arm D450; Keyflow 4K Autofocus Web Camera K528; Brightly Programmable Standing Desk B829
-- `허리 아플 때 좋은 의자` (korean): nDCG 0.000; top-3: Voltgo USB-C Universal Adapter V259; Voltgo 100W Portable Charger V555; Voltgo USB-C Universal Adapter V207
+- `허리 아플 때 좋은 의자` (korean): nDCG 0.000; top-3: Voltgo USB-C Universal Adapter V259; Voltgo 100W Portable Charger V555; Keyflow USB-C Display K594
 - `커피를 오래 따뜻하게 보관` (korean): nDCG 0.044; top-3: Ergonest L-Shaped Electric Standing Desk E454; Brightly Gas Spring Monitor Mount B869; Keyflow Adjustable Laptop Riser K135
 - `여행용 보조배터리` (korean): nDCG 0.000; top-3: Keyflow 4K Autofocus Web Camera K528; Keyflow 4K Web Camera K809; Keyflow Adjustable Laptop Riser K135
 - `로봇 청소기` (korean): nDCG 0.000; top-3: Brightly Gas Spring Monitor Mount B869; Brightly L-Shaped Electric Standing Desk B449; Brightly Dual Gas Spring Monitor Arm B728
