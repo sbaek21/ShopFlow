@@ -1,11 +1,10 @@
-import "dotenv/config";
-
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
-import pkg from "pg";
 
-const { Pool } = pkg;
+import { pool } from "./db";
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+export { pool };
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const adapter = new PrismaPg(pool as any);
 export const prisma = new PrismaClient({ adapter });

@@ -1,40 +1,59 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
+import Layout from "./components/Layout";
+import AdminPage from "./pages/AdminPage";
+import CartPage from "./pages/CartPage";
 import LoginPage from "./pages/LoginPage";
 import OrdersPage from "./pages/OrdersPage";
-import ProductsPage from "./pages/ProductsPage";
+import ProductPage from "./pages/ProductPage";
 import RegisterPage from "./pages/RegisterPage";
+import ShopPage from "./pages/ShopPage";
 import { useAuthStore } from "./store/authStore";
 
-function PrivateRoute({ children }: { children: React.ReactNode }) {
-	const token = useAuthStore((s) => s.token);
+function RequireAuth({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
+	const { token, role } = useAuthStore();
+	const location = useLocation();
+	if (!token) {
+		return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+	}
+	if (admin && role !== "ADMIN") {
+		return <Navigate to="/" replace />;
+	}
 
-	return token ? <>{children}</> : <Navigate to="/login" />;
+	return <>{children}</>;
 }
 
 export default function App() {
 	return (
 		<BrowserRouter>
 			<Routes>
-				<Route path="/login" element={<LoginPage />} />
-				<Route path="/register" element={<RegisterPage />} />
-				<Route
-					path="/products"
-					element={
-						<PrivateRoute>
-							<ProductsPage />
-						</PrivateRoute>
-					}
-				/>
-				<Route
-					path="/orders"
-					element={
-						<PrivateRoute>
-							<OrdersPage />
-						</PrivateRoute>
-					}
-				/>
-				<Route path="*" element={<Navigate to="/login" />} />
+				<Route element={<Layout />}>
+					{/* Browsing and search are public; ordering needs an account */}
+					<Route path="/" element={<ShopPage />} />
+					<Route path="/products/:id" element={<ProductPage />} />
+					<Route path="/cart" element={<CartPage />} />
+					<Route path="/login" element={<LoginPage />} />
+					<Route path="/register" element={<RegisterPage />} />
+					<Route
+						path="/orders"
+						element={
+							<RequireAuth>
+								<OrdersPage />
+							</RequireAuth>
+						}
+					/>
+					<Route
+						path="/admin"
+						element={
+							<RequireAuth admin>
+								<AdminPage />
+							</RequireAuth>
+						}
+					/>
+					<Route path="/products" element={<Navigate to="/" replace />} />
+					<Route path="*" element={<Navigate to="/" replace />} />
+				</Route>
 			</Routes>
 		</BrowserRouter>
 	);

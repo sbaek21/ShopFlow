@@ -1,11 +1,13 @@
 name: CI
 
-on: push
+on:
+  push:
+  pull_request:
 
 jobs:
   unit:
     runs-on: ubuntu-latest
-    name: 🚀 Lint and test
+    name: 🚀 API lint, typecheck and test
     timeout-minutes: 5
 
     services:
@@ -25,6 +27,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://app:app_pw@localhost:5432/app_test?schema=public
+      JWT_SECRET: ci-test-secret
 
     steps:
       - name: 👍 Checkout
@@ -53,8 +56,26 @@ jobs:
       - name: 💅 Lint code style
         run: npm run lint
 
+      - name: 🔎 Type check
+        run: npm run typecheck
+
       - name: 🗄️ Migrate test database
         run: npx prisma migrate deploy
 
       - name: ✅ Run tests
         run: npm run test
+  client:
+    runs-on: ubuntu-latest
+    name: 🖥️ Client build
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

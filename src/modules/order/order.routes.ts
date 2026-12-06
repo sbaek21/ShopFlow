@@ -1,14 +1,17 @@
 import { Router } from "express";
 
-import { requireAuth } from "../../middlewares/auth.middleware";
+import { requireAdmin, requireAuth } from "../../middlewares/auth.middleware";
 
-import { cancel, create, me, updateStatus } from "./order.controller";
+import { cancel, create, listAll, me, updateStatus } from "./order.controller";
 
 const router = Router();
 
 router.post("/", requireAuth, create);
 router.get("/me", requireAuth, me);
 router.post("/:id/cancel", requireAuth, cancel);
-router.patch("/:id/status", requireAuth, updateStatus);
+
+// Admin only
+router.get("/", requireAuth, requireAdmin, listAll);
+router.patch("/:id/status", requireAuth, requireAdmin, updateStatus);
 
 export default router;

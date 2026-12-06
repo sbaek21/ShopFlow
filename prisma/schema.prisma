@@ -10,19 +10,41 @@ model User {
   id           String   @id @default(uuid())
   email        String   @unique
   passwordHash String
+  role         Role     @default(CUSTOMER)
   createdAt    DateTime @default(now())
 
   orders       Order[]
 }
 
 model Product {
-  id        String   @id
-  name      String
-  price     Int
-  stock     Int      @default(0)
-  createdAt DateTime @default(now())
+  id          String   @id
+  name        String
+  brand       String   @default("")
+  category    String   @default("Uncategorized")
+  description String   @default("")
+  tags        String[] @default([])
+  price       Int
+  stock       Int      @default(0)
+  createdAt   DateTime @default(now())
 
   orderItems OrderItem[]
+  embeddings ProductEmbedding[]
+
+  @@index([category])
+}
+
+// Sentence-embedding vectors for semantic search, one row per (product, model).
+// textHash detects products whose text changed since they were embedded.
+model ProductEmbedding {
+  productId String
+  model     String
+  textHash  String
+  vector    Float[]
+  updatedAt DateTime @default(now()) @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, model])
 }
 
 model Order {
@@ -32,9 +54,14 @@ model Order {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt @default(now())
   cancelledAt DateTime?
+  // Client-supplied key so a retried "Place Order" never creates a duplicate order
+  idempotencyKey String?
 
   user        User        @relation(fields: [userId], references: [id])
   items       OrderItem[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([status, createdAt])
 }
 
 model OrderItem {
@@ -57,4 +84,48 @@ enum OrderStatus {
   SHIPPED
   DELIVERED
   CANCELLED
+}
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+// Append-only behavioral events (search, product_view, search_click, add_to_cart,
+// order_placed, order_cancelled). No foreign keys: history survives catalog changes.
+model Event {
+  id        BigInt   @id @default(autoincrement())
+  type      String
+  sessionId String
+  userId    String?
+  productId String?
+  query     String?
+  props     Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([productId, type])
+  @@index([sessionId])
+}
+
+// Daily rollups built from Event + Order by the analytics job (idempotent per day)
+model DailyProductStat {
+  date      DateTime @db.Date
+  productId String
+  views     Int      @default(0)
+  carts     Int      @default(0)
+  orders    Int      @default(0)
+  units     Int      @default(0)
+  revenue   Int      @default(0)
+
+  @@id([date, productId])
+}
+
+model DailySearchStat {
+  date        DateTime @db.Date
+  query       String
+  searches    Int      @default(0)
+  clicks      Int      @default(0)
+  zeroResults Int      @default(0)
+
+  @@id([date, query])
 }

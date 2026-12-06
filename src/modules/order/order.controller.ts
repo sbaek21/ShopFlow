@@ -1,111 +1,68 @@
-import { OrderStatus } from "@prisma/client";
 import type { Request, Response } from "express";
+import { z } from "zod";
 
-import { cancelOrder, createOrder, listMyOrders, updateOrderStatus } from "./order.service";
+import { errors } from "../../lib/errors";
+import { sessionIdOf } from "../../lib/session";
+import { track } from "../events/events.service";
 
-function getUserIdOr401(req: Request, res: Response): string | null {
-	const user = req.user;
-	if (!user) {
-		res.status(401).json({ error: "unauthorized" });
+import { adminUpdateStatus, cancelOrder, createOrder, listAllOrders, listMyOrders } from "./order.service";
 
-		return null;
+const createOrderSchema = z.object({
+	items: z
+		.array(
+			z.object({
+				productId: z.string().min(1),
+				quantity: z.number().int().positive().max(100),
+			}),
+		)
+		.min(1, "items required")
+		.max(50),
+});
+
+const idempotencyKeySchema = z.string().min(8).max(128).optional();
+
+const orderStatus = z.enum(["PLACED", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"]);
+
+const updateStatusSchema = z.object({ status: orderStatus });
+
+const listQuerySchema = z.object({
+	status: orderStatus.optional(),
+	limit: z.coerce.number().int().min(1).max(100).default(20),
+	offset: z.coerce.number().int().min(0).default(0),
+});
+
+function userId(req: Request): string {
+	if (!req.user) {
+		throw errors.unauthorized();
 	}
 
-	return user.sub;
+	return req.user.sub;
 }
 
 export async function create(req: Request, res: Response): Promise<void> {
-	try {
-		const userId = getUserIdOr401(req, res);
-		if (!userId) {
-			return;
-		}
+	const { items } = createOrderSchema.parse(req.body ?? {});
+	const idempotencyKey = idempotencyKeySchema.parse(req.header("Idempotency-Key") ?? undefined);
 
-		const { items } = req.body ?? {};
-		const order = await createOrder({ userId, items });
-
-		res.status(201).json(order);
-
-		// return;
-	} catch (err) {
-		const msg = err instanceof Error ? err.message : "UNKNOWN_ERROR";
-		if (msg === "ITEMS_REQUIRED") {
-			return void res.status(400).json({ error: "items required" });
-		}
-		if (msg === "PRODUCT_NOT_FOUND") {
-			return void res.status(404).json({ error: "product not found" });
-		}
-		if (msg === "INVALID_QUANTITY") {
-			return void res.status(400).json({ error: "invalid quantity" });
-		}
-		if (msg === "INSUFFICIENT_STOCK") {
-			return void res.status(409).json({ error: "insufficient stock" });
-		}
-		res.status(500).json({ error: "internal server error" });
-	}
+	const order = await createOrder({ userId: userId(req), items, idempotencyKey, sessionId: sessionIdOf(req) });
+	res.status(201).json(order);
 }
 
 export async function me(req: Request, res: Response): Promise<void> {
-	const userId = getUserIdOr401(req, res);
-	if (!userId) {
-		return;
-	}
-
-	const orders = await listMyOrders(userId); // ← await 추가
-	res.json(orders);
+	res.json(await listMyOrders(userId(req)));
 }
 
 export async function cancel(req: Request, res: Response): Promise<void> {
-	try {
-		const userId = getUserIdOr401(req, res);
-		if (!userId) {
-			return;
-		}
-
-		const orderId = req.params.id as string;
-		const order = await cancelOrder(orderId, userId); // ← await 추가
-
-		res.json(order);
-	} catch (err) {
-		const msg = err instanceof Error ? err.message : "UNKNOWN_ERROR";
-		if (msg === "ORDER_NOT_FOUND") {
-			return void res.status(404).json({ error: "order not found" });
-		}
-		if (msg === "FORBIDDEN") {
-			return void res.status(403).json({ error: "forbidden" });
-		}
-		res.status(500).json({ error: "internal server error" });
-	}
+	const order = await cancelOrder(req.params.id as string, userId(req));
+	res.json(order);
+	track({ type: "order_cancelled", sessionId: sessionIdOf(req), userId: order.userId, props: { orderId: order.id } });
 }
 
-// 관리자용 주문 상태 변경 (CONFIRMED → SHIPPED → DELIVERED)
+// Admin: CONFIRMED → SHIPPED → DELIVERED (requireAdmin runs before this)
 export async function updateStatus(req: Request, res: Response): Promise<void> {
-	try {
-		const userId = getUserIdOr401(req, res);
-		if (!userId) {
-			return;
-		}
+	const { status } = updateStatusSchema.parse(req.body ?? {});
+	res.json(await adminUpdateStatus(req.params.id as string, userId(req), status));
+}
 
-		const orderId = req.params.id as string;
-		const { status } = req.body ?? {};
-
-		if (!Object.values(OrderStatus).includes(status as OrderStatus)) {
-			return void res.status(400).json({ error: "invalid status" });
-		}
-
-		const order = await updateOrderStatus(orderId, userId, status as OrderStatus);
-		res.json(order);
-	} catch (err) {
-		const msg = err instanceof Error ? err.message : "UNKNOWN_ERROR";
-		if (msg === "ORDER_NOT_FOUND") {
-			return void res.status(404).json({ error: "order not found" });
-		}
-		if (msg === "FORBIDDEN") {
-			return void res.status(403).json({ error: "forbidden" });
-		}
-		if (msg === "INVALID_STATUS_TRANSITION") {
-			return void res.status(400).json({ error: "invalid status transition" });
-		}
-		res.status(500).json({ error: "internal server error" });
-	}
+export async function listAll(req: Request, res: Response): Promise<void> {
+	res.json(await listAllOrders(listQuerySchema.parse(req.query)));
 }
