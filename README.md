@@ -189,8 +189,8 @@ client/                React + Vite + Tailwind
 **Prerequisites:** Node.js 20+, Docker
 
 ```bash
-git clone https://github.com/sbaek21/typescript-orders
-cd typescript-orders
+git clone https://github.com/sbaek21/ShopFlow
+cd ShopFlow
 npm install                       # .npmrc skips ONNX Runtime's optional CUDA download
 
 docker compose up -d              # PostgreSQL on :5432

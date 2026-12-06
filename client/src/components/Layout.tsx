@@ -134,7 +134,7 @@ export default function Layout() {
 
 			<footer className="mx-auto max-w-6xl px-4 pb-10 pt-4 text-xs text-slate-400">
 				ShopFlow is a portfolio demo. Products, shoppers and analytics are synthetic.{" "}
-				<a className="underline" href="https://github.com/sbaek21/typescript-orders">
+				<a className="underline" href="https://github.com/sbaek21/ShopFlow">
 					Source on GitHub
 				</a>
 			</footer>
