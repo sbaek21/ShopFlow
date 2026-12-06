@@ -78,7 +78,7 @@ flowchart LR
 |---|---|---|
 | Writes that need transactions (orders, auth) | Prisma | Typed models, migrations, interactive transactions |
 | Read-heavy modules (catalog, search, events, analytics, recs) | Raw SQL via `pg` | Aggregations, `FILTER`, CTEs and window-style queries are clearer in SQL |
-| Embeddings | transformers.js (ONNX Runtime, CPU) | No separate Python service; ~23 MB quantized model fits a 512 MB container |
+| Embeddings | transformers.js (ONNX Runtime, CPU) | No separate Python service; with the ~23 MB quantized model loaded, the API peaks at ~210 MB in a 512 MB Railway container |
 | Vector search | In-memory cosine over a `Float32Array` | ~500 products × 384 dims is microseconds; pgvector is the next step at larger scale |
 
 ---
@@ -206,7 +206,9 @@ cd client && npm install && npm run dev   # http://localhost:5173
 Other commands:
 
 ```bash
-npm test                          # needs Postgres; uses DATABASE_URL
+docker exec typescript-orders-db createdb -U app app_test                            # once: separate test DB
+DATABASE_URL=postgresql://app:app_pw@localhost:5432/app_test npx prisma migrate deploy
+DATABASE_URL=postgresql://app:app_pw@localhost:5432/app_test npm test                # tests delete orders, so never point at app_db
 npm run eval:search               # search evaluation (downloads MiniLM once, ~23 MB)
 npm run eval:recs                 # recommendation evaluation (in memory)
 npm run seed -- --no-synthetic    # catalog + demo accounts only
@@ -229,5 +231,5 @@ npm run seed -- --no-synthetic    # catalog + demo accounts only
 ## Deployment
 
 - **Frontend (Vercel):** root directory `client`, env `VITE_API_URL=https://typescript-orders-production.up.railway.app`. Vite inlines env vars at build time, so redeploy after changing it.
-- **API + PostgreSQL (Railway):** `railway.json` builds with `tsc`, runs `prisma migrate deploy` as a pre-deploy step, and health-checks `/health`. Set `CLIENT_URL=https://shopflow-opal.vercel.app`. Seed once with `railway run npm run seed`.
+- **API + PostgreSQL (Railway):** `railway.json` builds with `tsc`, runs `prisma migrate deploy` as a pre-deploy step, and health-checks `/health`. Set `CLIENT_URL=https://shopflow-opal.vercel.app`. Seed once from your machine with the Postgres service's public URL: `DATABASE_URL="<DATABASE_PUBLIC_URL>" npm run seed` (the internal `DATABASE_URL` only resolves inside Railway).
 - On Railway's free plan, services sleep when idle; the client shows a "waking up the server" banner instead of failing silently.
