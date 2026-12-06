@@ -221,7 +221,7 @@ const T: TypeSpec[] = [
 		category: "Audio",
 		nouns: ["USB Microphone", "Condenser Microphone"],
 		attrs: [
-			{ key: "usb", adj: "Plug-and-Play USB", sentence: "No audio interface needed; plugs straight into a computer." },
+			{ key: "usb", adj: "Plug-and-Play", sentence: "No audio interface needed; plugs straight into a computer." },
 			{ key: "cardioid", adj: "Cardioid", sentence: "Picks up your voice and rejects keyboard and room noise." },
 			{ key: "boom-arm", adj: "Boom Arm", sentence: "Ships with an adjustable desk boom arm and pop filter." },
 		],
@@ -519,7 +519,7 @@ const T: TypeSpec[] = [
 		category: "Travel",
 		nouns: ["Backpack", "Laptop Backpack"],
 		attrs: [
-			{ key: "laptop", adj: '16" Laptop', sentence: "A padded sleeve fits laptops up to 16 inches." },
+			{ key: "laptop", adj: "16-inch", sentence: "A padded sleeve fits laptops up to 16 inches." },
 			{ key: "waterproof", adj: "Water-Resistant", sentence: "Water-resistant fabric shrugs off rain." },
 			{ key: "carry-on", adj: "Carry-On", sentence: "Fits airline carry-on size limits and opens like a suitcase." },
 		],
@@ -669,7 +669,11 @@ export function generateCatalog(seed = 42): CatalogProduct[] {
 
 			products.push({
 				id: `sku-${String(n++).padStart(4, "0")}`,
-				name: `${brand} ${attrs.map((a) => a.adj).join(" ")} ${noun} ${model}`.replace(/\s+/g, " "),
+				// Skip an adjective the noun already contains ("Compression Compression Packing Cubes")
+				name: `${brand} ${attrs
+					.map((a) => a.adj)
+					.filter((adj) => !noun.toLowerCase().includes(adj.toLowerCase()))
+					.join(" ")} ${noun} ${model}`.replace(/\s+/g, " "),
 				brand,
 				category: spec.category,
 				type: spec.key,
