@@ -157,8 +157,8 @@ function Browse() {
 			<div className="rounded-2xl bg-gradient-to-r from-brand-600 to-indigo-600 px-6 py-8 text-white">
 				<h1 className="text-2xl font-semibold">Find what you mean, not just what you type</h1>
 				<p className="mt-2 max-w-2xl text-sm text-blue-100">
-					Search understands intent (“help my back while I work”), fixes typos (“wirless mouse”) and, with the
-					multilingual model, Korean queries. Every result page shows which retriever answered.
+					Search understands intent (“help my back while I work”), fixes typos (“wirless mouse”).
+					Every result page shows which retriever answered.
 				</p>
 			</div>
 
