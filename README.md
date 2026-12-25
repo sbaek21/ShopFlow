@@ -6,9 +6,7 @@ A full-stack commerce app with **hybrid product search**, **event analytics**, a
 
 **[Live demo](https://shopflow-opal.vercel.app)** · one-click shopper and admin logins on the login page. The API runs on a free tier, so the first request may take a few seconds.
 
-<!-- TODO: add docs/images/search.gif, then remove this comment wrapper
-![Searching for "help my back while I work" in keyword and hybrid mode](docs/images/search.gif)
--->
+![Searching for "back up all my photos" in keyword and hybrid mode](docs/images/search.gif)
 
 ## Results
 
@@ -64,8 +62,7 @@ flowchart LR
 
 ### 3. Keyword search misses what shoppers mean
 
-**Problem.** Keyword search works for product names but struggles with queries that describe a need, such as "help my back while I work".
-
+**Problem.** Keyword search works for product names but struggles with queries that describe a need. For "back up all my photos", it returns office chairs, because "back" matches "High-Back".
 **Solution.** Hybrid search combines field-weighted BM25 with sentence embeddings (`all-MiniLM-L6-v2`) using Reciprocal Rank Fusion. Typos are corrected by edit distance. If the embedding model is unavailable, search falls back to keywords and the response says so.
 
 **Evidence.** nDCG@10 by query type:

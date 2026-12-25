@@ -50,7 +50,7 @@ function SearchBar({ initial }: { initial: string }) {
 				<input
 					value={q}
 					onChange={(e) => setQ(e.target.value)}
-					placeholder='Try "help my back while I work" or "wirless mouse"'
+					placeholder='Try "back up all my photos" or "wirless mouse"'
 					className="w-full rounded-full border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
 				/>
 			</label>
