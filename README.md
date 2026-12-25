@@ -63,6 +63,7 @@ flowchart LR
 ### 3. Keyword search misses what shoppers mean
 
 **Problem.** Keyword search works for product names but struggles with queries that describe a need. For "back up all my photos", it returns office chairs, because "back" matches "High-Back".
+
 **Solution.** Hybrid search combines field-weighted BM25 with sentence embeddings (`all-MiniLM-L6-v2`) using Reciprocal Rank Fusion. Typos are corrected by edit distance. If the embedding model is unavailable, search falls back to keywords and the response says so.
 
 **Evidence.** nDCG@10 by query type:
